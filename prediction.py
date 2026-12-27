@@ -2,8 +2,8 @@
 import tensorflow as tf
 import numpy as np
 import streamlit as st
-
-MODEL_PATH = "models/plantcare_model.keras"
+from pathlib import Path
+MODEL_PATH = Path(__file__).resolve().parent / "models" / "plantcare_model.keras"
 
 
 # Cache the model in memory
