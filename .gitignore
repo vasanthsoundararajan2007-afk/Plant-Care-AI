@@ -1,0 +1,12 @@
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+users.db
+uploads/
+.streamlit/secrets.toml
+.env
+dataset/
+
+models/plantcare_model_augmented.keras
+models/plantcare_model_baseline.keras
