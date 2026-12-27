@@ -10,3 +10,5 @@ dataset/
 
 models/plantcare_model_augmented.keras
 models/plantcare_model_baseline.keras
+
+pages/dashboard_backup.py
