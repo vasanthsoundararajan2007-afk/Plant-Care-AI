@@ -1,9 +1,12 @@
 
 import streamlit as st
-from database import register_user, login_user, get_user_id
-
-
 import textwrap
+from database import (
+    register_user,
+    login_user,
+    get_user_id,
+    get_user_email
+)
 
 
 def show_login():
@@ -214,7 +217,7 @@ def show_login():
 
             login_button = st.form_submit_button(
                 "Login",
-                use_container_width=True
+                width="stretch"
             )
 
             if login_button:
@@ -241,6 +244,7 @@ def show_login():
                         st.session_state.logged_in = True
                         st.session_state.username = clean_username
                         st.session_state.user_id = user_id
+                        st.session_state.email = get_user_email(user_id)
                         st.session_state.current_page = "Dashboard"
 
                         st.rerun()
@@ -276,7 +280,7 @@ def show_login():
 
             register_button = st.form_submit_button(
                 "Create Account",
-                use_container_width=True
+                width="stretch"
             )
 
             if register_button:

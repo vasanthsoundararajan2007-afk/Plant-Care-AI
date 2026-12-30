@@ -186,6 +186,26 @@ def get_user_id(username):
     finally:
         conn.close()
 
+# --------------------------------------------------
+# GET USER EMAIL
+# --------------------------------------------------
+
+def get_user_email(user_id):
+
+    conn = get_connection()
+
+    try:
+        result = conn.execute("""
+            SELECT email
+            FROM users
+            WHERE id = ?
+        """, (user_id,)).fetchone()
+
+        return result["email"] if result else ""
+
+    finally:
+        conn.close()
+
 
 # --------------------------------------------------
 # SAVE PREDICTION
@@ -316,3 +336,167 @@ def get_recent_predictions(user_id, limit=5):
 
     finally:
         conn.close()
+
+# --------------------------------------------------
+# GET DISEASE-WISE DISTRIBUTION
+# --------------------------------------------------
+
+def get_disease_distribution(user_id):
+
+    conn = get_connection()
+
+    try:
+        results = conn.execute("""
+            SELECT
+                predicted_class,
+                COUNT(*) AS count
+            FROM prediction_history
+            WHERE user_id = ?
+              AND lower(predicted_class) NOT LIKE '%healthy%'
+            GROUP BY predicted_class
+            ORDER BY count DESC
+        """, (user_id,)).fetchall()
+
+        return [dict(row) for row in results]
+
+    finally:
+        conn.close()
+
+
+# --------------------------------------------------
+# GET DAILY PREDICTION ACTIVITY
+# --------------------------------------------------
+
+def get_daily_prediction_activity(user_id):
+
+    conn = get_connection()
+
+    try:
+        results = conn.execute("""
+            SELECT
+                date(created_at) AS prediction_date,
+                COUNT(*) AS total,
+                SUM(
+                    CASE
+                        WHEN lower(predicted_class) LIKE '%healthy%'
+                        THEN 1
+                        ELSE 0
+                    END
+                ) AS healthy,
+                SUM(
+                    CASE
+                        WHEN lower(predicted_class) NOT LIKE '%healthy%'
+                        THEN 1
+                        ELSE 0
+                    END
+                ) AS diseases
+
+            FROM prediction_history
+
+            WHERE user_id = ?
+              AND date(created_at) >= date('now', '-6 days')
+
+            GROUP BY date(created_at)
+            ORDER BY prediction_date
+        """, (user_id,)).fetchall()
+
+        return [dict(row) for row in results]
+
+    finally:
+        conn.close()
+
+# --------------------------------------------------
+# GET ALL DASHBOARD DATA (OPTIMIZED)
+# --------------------------------------------------
+
+def get_dashboard_data(user_id):
+
+    conn = get_connection()
+
+    try:
+        # 1. Dashboard statistics
+        stats_result = conn.execute("""
+            SELECT
+                COUNT(*) AS total,
+                SUM(
+                    CASE
+                        WHEN lower(predicted_class) LIKE '%healthy%'
+                        THEN 1 ELSE 0
+                    END
+                ) AS healthy
+            FROM prediction_history
+            WHERE user_id = ?
+        """, (user_id,)).fetchone()
+
+        total = stats_result["total"] or 0
+        healthy = stats_result["healthy"] or 0
+        diseases = total - healthy
+
+        stats = {
+            "total": total,
+            "healthy": healthy,
+            "diseases": diseases,
+            "health_percentage": (
+                healthy / total * 100 if total else 0
+            )
+        }
+
+        # 2. Recent predictions
+        recent_predictions = conn.execute("""
+            SELECT
+                image_filename,
+                predicted_class,
+                confidence,
+                created_at
+            FROM prediction_history
+            WHERE user_id = ?
+            ORDER BY id DESC
+            LIMIT 5
+        """, (user_id,)).fetchall()
+
+        # 3. Disease distribution
+        disease_results = conn.execute("""
+            SELECT
+                predicted_class,
+                COUNT(*) AS count
+            FROM prediction_history
+            WHERE user_id = ?
+              AND lower(predicted_class) NOT LIKE '%healthy%'
+            GROUP BY predicted_class
+            ORDER BY count DESC
+        """, (user_id,)).fetchall()
+
+        # 4. Daily activity
+        activity_results = conn.execute("""
+            SELECT
+                date(created_at) AS prediction_date,
+                COUNT(*) AS total,
+                SUM(
+                    CASE
+                        WHEN lower(predicted_class) LIKE '%healthy%'
+                        THEN 1 ELSE 0
+                    END
+                ) AS healthy,
+                SUM(
+                    CASE
+                        WHEN lower(predicted_class) NOT LIKE '%healthy%'
+                        THEN 1 ELSE 0
+                    END
+                ) AS diseases
+            FROM prediction_history
+            WHERE user_id = ?
+              AND date(created_at) >= date('now', '-6 days')
+            GROUP BY date(created_at)
+            ORDER BY prediction_date
+        """, (user_id,)).fetchall()
+
+        return (
+            stats,
+            [dict(row) for row in recent_predictions],
+            [dict(row) for row in disease_results],
+            [dict(row) for row in activity_results]
+        )
+
+    finally:
+        conn.close()
+

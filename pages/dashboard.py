@@ -5,7 +5,12 @@ from html import escape
 import base64
 import textwrap
 
-from database import get_prediction_stats, get_recent_predictions
+import plotly.express as px
+import pandas as pd
+
+from database import get_dashboard_data
+
+from chatbot import show_floating_chatbot
 @st.cache_data
 def get_hero_image_base64(image_path):
 
@@ -27,22 +32,25 @@ def show_dashboard():
     user_id = st.session_state.get("user_id")
 
     if user_id is not None:
-
-        stats = get_prediction_stats(user_id)
-        recent_predictions = get_recent_predictions(user_id)
+        (
+        stats,
+        recent_predictions,
+        disease_data,
+        activity_data
+        ) = get_dashboard_data(user_id)
 
     else:
-
         stats = {
-            "total": 0,
-            "healthy": 0,
-            "diseases": 0,
-            "health_percentage": 0
+        "total": 0,
+        "healthy": 0,
+        "diseases": 0,
+        "health_percentage": 0
         }
-
         recent_predictions = []
+        disease_data = []
+        activity_data = []
 
-        # --------------------------------------------------
+    # --------------------------------------------------
     # LOAD HERO IMAGE (CACHED)
     # --------------------------------------------------
 
@@ -135,19 +143,23 @@ def show_dashboard():
     max-width: 680px;
 }
     .hero-label {
-        color: #69E99A;
-        font-size: 12px;
-        font-weight: 800;
-        letter-spacing: 3px;
-        margin-bottom: 12px;
+        color: #72D995;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 2.5px;
+        margin-bottom: 14px;
+    }
+    .hero h1 {
+        color: #F1F7F2;
+        font-size: 43px;
+        font-weight: 750;
+        line-height: 1.2;
+        letter-spacing: -1.5px;
+        margin: 12px 0 16px 0;
     }
 
-    .hero h1 {
-        color: #F3FFF6;
-        font-size: 39px;
-        font-weight: 800;
-        line-height: 1.2;
-        margin: 10px 0 15px 0;
+    .hero h1 span {
+        color: #72D995;
     }
 
     .hero h1 span {
@@ -155,75 +167,74 @@ def show_dashboard():
     }
 
     .hero p {
-        color: #D0E6D6;
-        font-size: 15px;
-        line-height: 1.7;
-        max-width: 550px;
-        margin-bottom: 20px;
+        color: #B8CBBE;
+        font-size: 14px;
+        line-height: 1.8;
+        max-width: 520px;
+        margin-bottom: 22px;
     }
 
     .explore-label {
         display: inline-block;
-        background: #8BEA62;
-        color: #08200F;
-        padding: 11px 24px;
-        border-radius: 25px;
-        font-size: 14px;
-        font-weight: 800;
+        background: #72D995;
+        color: #092014;
+        padding: 11px 23px;
+        border-radius: 9px;
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.3px;
+        transition: 0.2s ease;
     }
-
     /* SECTION HEADINGS */
 
     .section-heading {
-        color: #F0FFF4;
-        font-size: 23px;
-        font-weight: 800;
-        margin-top: 30px;
-        margin-bottom: 18px;
+        color: #E8F2EB;
+        font-size: 21px;
+        font-weight: 650;
+        letter-spacing: -0.4px;
+        margin-top: 36px;
+        margin-bottom: 20px;
+        padding-left: 13px;
+        border-left: 3px solid #72D995;
     }
 
     /* STATISTICS */
 
     .stat-card {
-        background: linear-gradient(
-            145deg,
-            #123B27,
-            #0B2117
-        );
-        border: 1px solid #28583D;
-        border-radius: 18px;
-        padding: 22px;
-        min-height: 145px;
-        box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+        background: #12271C;
+        border: 1px solid rgba(151, 190, 164, 0.16);
+        border-radius: 16px;
+        padding: 25px;
+        min-height: 158px;
+        box-shadow: 0 10px 25px rgba(0,0,0,0.15);
         transition: 0.25s ease;
     }
 
     .stat-card:hover {
-        transform: translateY(-5px);
-        border-color: #52D98B;
-        box-shadow: 0 8px 30px rgba(45,220,120,0.12);
+        transform: translateY(-3px);
+        border-color: #72D995;
     }
 
     .stat-label {
-        color: #A9C9B4;
-        font-size: 12px;
+        color: #A8B8AE;
+        font-size: 11px;
         font-weight: 700;
+        letter-spacing: 1px;
         text-transform: uppercase;
     }
 
     .stat-value {
-        color: #FFFFFF;
-        font-size: 34px;
-        font-weight: 800;
-        margin-top: 14px;
+        color: #F2F8F3;
+        font-size: 32px;
+        font-weight: 700;
+        margin-top: 12px;
     }
 
     .stat-note {
-        color: #72D995;
+        color: #82998A;
         font-size: 12px;
-        margin-top: 5px;
+        margin-top: 7px;
     }
-
     /* FEATURE CARDS */
 
     .feature-card {
@@ -290,23 +301,19 @@ def show_dashboard():
     /* BUTTONS */
 
     div.stButton > button {
-        background: linear-gradient(
-            100deg,
-            #138A42,
-            #39C957
-        );
-        color: white;
-        border: 1px solid #50E47A;
-        border-radius: 12px;
-        font-weight: 700;
-        min-height: 45px;
+        background: #173B28;
+        color: #E8F5EB;
+        border: 1px solid #315B40;
+        border-radius: 10px;
+        font-weight: 600;
+        min-height: 44px;
         transition: 0.2s ease;
     }
 
     div.stButton > button:hover {
-        background: #28A94F;
-        border-color: #83FF9B;
-        color: white;
+        background: #24583A;
+        border-color: #72D995;
+        color: #FFFFFF;
     }
 
     /* MOBILE */
@@ -314,8 +321,19 @@ def show_dashboard():
     @media (max-width: 700px) {
 
         .hero {
-            min-height: 300px;
-            padding: 25px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            width: 100%;
+            min-height: 340px;
+            padding: 45px;
+            margin-bottom: 35px;
+            overflow: hidden;
+            border-radius: 20px;
+            border: 1px solid rgba(151, 190, 164, 0.18);
+            background: #0C2116;
+            box-shadow: 0 18px 45px rgba(0,0,0,0.25);
+            isolation: isolate;
         }
 
         .hero-copy {
@@ -439,172 +457,116 @@ def show_dashboard():
 
                 </div>
             """))
-
     # --------------------------------------------------
-    # FEATURES
+    # PLANT HEALTH ANALYTICS
     # --------------------------------------------------
 
     st.markdown("""
-        <div class="section-heading">
-            Explore PlantCare AI
-        </div>
+    <div style="margin-top:30px; margin-bottom:20px;">
+        <h2 style="color:#72F59A;">Plant Health Analytics</h2>
+        <p style="color:#A8B8AE;">
+            Visual insights from your plant disease predictions.
+        </p>
+    </div>
     """, unsafe_allow_html=True)
 
-    card1, card2, card3 = st.columns(3, gap="medium")
+    # HEALTH DISTRIBUTION CHART
 
-    with card1:
+    health_data = pd.DataFrame({
+        "Category": ["Healthy", "Diseased"],
+        "Count": [stats["healthy"], stats["diseases"]]
+   })
 
-        st.html("""
-        <div class="feature-card">
-
-            <div class="feature-number">
-                01 / DETECTION
-            </div>
-
-            <h3>AI Disease Detection</h3>
-
-            <p>
-                Upload a plant leaf image and identify
-                possible plant diseases using AI.
-            </p>
-
-        </div>
-        """, )
-
-        if st.button(
-            "Start Prediction",
-            use_container_width=True,
-            key="dashboard_prediction"
-        ):
-
-            st.session_state.current_page = "Prediction"
-            st.rerun()
-
-    with card2:
-
-        st.html("""
-        <div class="feature-card">
-
-            <div class="feature-number">
-                02 / ASSISTANT
-            </div>
-
-            <h3>AI Plant Assistant</h3>
-
-            <p>
-                Ask questions about plant health,
-                diseases and plant care.
-            </p>
-
-        </div>
-        """, )
-
-        if st.button(
-            "Chat Now",
-            use_container_width=True,
-            key="dashboard_chatbot"
-        ):
-
-            st.session_state.current_page = "Chatbot"
-            st.rerun()
-
-    with card3:
-
-        st.html("""
-        <div class="feature-card">
-
-            <div class="feature-number">
-                03 / KNOWLEDGE
-            </div>
-
-            <h3>Plant Care Guide</h3>
-
-            <p>
-                Learn useful practices for
-                maintaining healthy plant growth.
-            </p>
-
-        </div>
-        """, )
-
-        if st.button(
-            "Learn More",
-            use_container_width=True,
-            key="dashboard_plant_guide"
-        ):
-
-            st.session_state.current_page = "Chatbot"
-            st.rerun()
-
-    # --------------------------------------------------
-    # RECENT PREDICTION HISTORY
-    # --------------------------------------------------
-
-    st.markdown(
-        '<div class="section-heading">Recent Prediction History</div>',
-        unsafe_allow_html=True
+    fig = px.pie(
+        health_data,
+        names="Category",
+        values="Count",
+        hole=0.65,
+        title="Plant Health Distribution",
+        color="Category",
+        color_discrete_map={
+            "Healthy": "#72F59A",
+            "Diseased": "#FF6B6B"
+        }
     )
 
-    if recent_predictions:
+    fig.update_layout(
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font_color="white"
+    )
 
-        for record in recent_predictions:
+    st.plotly_chart(fig, width="stretch")
 
-            
-            image_path = (
-                Path(__file__).resolve().parent.parent
-                / "uploads"
-                / str(record["image_filename"])
-            )
+    # DISEASE-WISE PREDICTION CHART
 
-            if image_path.is_file():
-                st.image(
-                    str(image_path),
-                    width=220
-                )
-            disease_name = (    
-                str(record["predicted_class"])
-                .replace("___", " - ")
-                .replace("_", " ")
-            )
+    if disease_data:
 
-            history_html = f"""
-            <div class="history-card">
+        disease_df = pd.DataFrame(disease_data)
 
-                <h3>{escape(disease_name)}</h3>
+        fig2 = px.bar(
+            disease_df,
+            x="count",
+            y="predicted_class",
+            orientation="h",
+            title="Disease-wise Prediction Analysis",
+            labels={
+                "count": "Number of Predictions",
+                "predicted_class": "Plant Disease"
+            },
+            color="count",
+            color_continuous_scale=["#174D32", "#72F59A"]
+        )
 
+        fig2.update_layout(
+            paper_bgcolor="rgba(0,0,0,0)",
+            plot_bgcolor="rgba(0,0,0,0)",
+            font_color="white",
+            yaxis={"categoryorder": "total ascending"}
+       )
 
-                <p>
-                    Confidence:
-                    {float(record["confidence"]):.2f}%
-                </p>
-
-                <p>
-                    Date:
-                    {escape(str(record["created_at"]))}
-                </p>
-
-            </div>
-            """
-
-            st.html(textwrap.dedent(history_html))
+        st.plotly_chart(fig2, width="stretch")
+        
 
     else:
+        st.info("No disease prediction data available yet.")
+    
+    # DAILY PREDICTION ACTIVITY
 
-        st.html("""
-        <div class="history-card">
+    if activity_data: 
 
-            <h3>Your plant activity</h3>
+        activity_df = pd.DataFrame(activity_data)
 
-            <p>
-                Your completed plant predictions will appear here.
-            </p>
+        fig3 = px.line(
+            activity_df,
+            x="prediction_date",
+            y=["healthy", "diseases"],
+            markers=True,
+            title="Daily Prediction Activity",
+            labels={
+                "prediction_date": "Date",
+                "value": "Predictions",
+                "variable": "Category"
+            },
+            color_discrete_map={
+                "healthy": "#72F59A",
+                "diseases": "#FF6B6B"
+           }
+        )
 
-            <p style="color:#72D995;">
-                Ready for your first analysis?
-            </p>
+        fig3.update_layout(
+            paper_bgcolor="rgba(0,0,0,0)",
+            plot_bgcolor="rgba(0,0,0,0)",
+            font_color="white"
+        )
 
-        </div>
-        """, )
+        st.plotly_chart(fig3, width="stretch")
+
+    else:
+        st.info("No recent prediction activity available.")
+
+   
+    
 
     # --------------------------------------------------
     # FOOTER
@@ -621,7 +583,12 @@ def show_dashboard():
     </div>
     """, unsafe_allow_html=True)
 
+    # --------------------------------------------------
+    # FLOATING AI CHATBOT
+    # --------------------------------------------------
 
+    show_floating_chatbot("dashboard")
+    
 
 
 

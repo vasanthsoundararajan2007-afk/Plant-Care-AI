@@ -2,8 +2,9 @@
 import streamlit as st
 import re
 from html import escape
-
-
+from pathlib import Path
+import base64
+from rag_engine import generate_rag_answer
 # ==================================================
 # PLANTCARE AI KNOWLEDGE BASE
 # ==================================================
@@ -374,60 +375,50 @@ A healthy AI prediction does not guarantee that a plant is disease-free.
 
 
 # ==================================================
-# RESPONSE ENGINE
+# RAG-POWERED RESPONSE ENGINE
 # ==================================================
 
 def get_bot_response(message):
 
-    message = message.lower().strip()
-    message = re.sub(r"[^a-z0-9\s]", " ", message)
-    message = re.sub(r"\s+", " ", message)
+    message = message.strip()
 
     if not message:
         return "Please enter a plant health question."
 
-    # Match the longest relevant keyword first
-    matches = []
+    normalized = message.lower().strip()
+    normalized = re.sub(r"[^a-z0-9\s]", " ", normalized)
+    normalized = re.sub(r"\s+", " ", normalized)
 
-    for topic, details in KNOWLEDGE.items():
+    # Handle simple greetings
+    greetings = {
+        "hi", "hello", "hey",
+        "good morning", "good afternoon",
+        "good evening"
+    }
 
-        for keyword in details["keywords"]:
+    if normalized in greetings:
+        return KNOWLEDGE["greeting"]["answer"]
 
-            normalized_keyword = keyword.lower()
+    # Handle simple thank-you messages
+    thanks = {
+        "thanks", "thank you",
+        "thank you so much"
+    }
 
-            pattern = r"\b" + re.escape(normalized_keyword) + r"\b"
+    if normalized in thanks:
+        return KNOWLEDGE["thanks"]["answer"]
 
-            if re.search(pattern, message):
-                matches.append(
-                    (len(normalized_keyword), details["answer"])
-                )
+    # Generate an answer using RAG
+    try:
+        return generate_rag_answer(message)
 
-    if matches:
-        matches.sort(key=lambda item: item[0], reverse=True)
-        return matches[0][1]
+    except Exception as error:
+        print("PlantCare RAG Error:", error)
 
-    return """
-### I'm here to help with plant health!
-
-I couldn't identify the exact topic of your question.
-
-Try asking about:
-
-- Tomato diseases
-- Potato diseases
-- Pepper plant care
-- Early blight
-- Late blight
-- Leaf mold
-- Septoria leaf spot
-- Spider mites
-- Yellow leaves
-- Plant watering
-- Disease prevention
-- CNN prediction process
-
-You can also upload a leaf image using the Prediction page.
-"""
+        return (
+            "I'm having trouble accessing the PlantCare "
+            "knowledge assistant right now. Please try again."
+        )
 
 
 # ==================================================
@@ -588,7 +579,7 @@ def show_chatbot():
 
     with clear_col:
 
-        if st.button("Clear Chat", use_container_width=True):
+        if st.button("Clear Chat", width="stretch"):
             st.session_state.chat_history = [
                 {
                     "role": "assistant",
@@ -620,7 +611,7 @@ def show_chatbot():
             if st.button(
                 question,
                 key=f"plantcare_suggestion_{index}",
-                use_container_width=True
+                width="stretch"
             ):
 
                 st.session_state.chat_history.append({
@@ -672,3 +663,207 @@ def show_chatbot():
         })
 
         st.rerun()
+
+# ==================================================
+# FLOATING CHATBOT WIDGET
+# ==================================================
+
+
+
+
+def show_floating_chatbot(key_prefix="floating"):
+
+    # ------------------------------------------
+    # LOGO
+    # ------------------------------------------
+
+    logo_path = (
+        Path(__file__).resolve().parent
+        / "assets"
+        / "plantcare_bot_logo.png"
+    )
+
+    if not logo_path.exists():
+        st.error("PlantCare chatbot logo not found.")
+        return
+
+    with open(logo_path, "rb") as image_file:
+        logo_base64 = base64.b64encode(
+            image_file.read()
+        ).decode()
+
+    # Unique keys for Dashboard and Prediction
+    launcher_key = f"{key_prefix}_launcher"
+    panel_key = f"{key_prefix}_chat_panel"
+    input_key = f"{key_prefix}_chat_input"
+    form_key = f"{key_prefix}_chat_form"
+    clear_key = f"{key_prefix}_clear_chat"
+
+    open_key = f"{key_prefix}_chat_open"
+
+    # ------------------------------------------
+    # INITIALIZE CHAT HISTORY
+    # ------------------------------------------
+
+    if "floating_chat_history" not in st.session_state:
+        st.session_state.floating_chat_history = [
+            {
+                "role": "assistant",
+                "content": (
+                    "Hello! I'm your PlantCare AI assistant. "
+                    "Ask me about plant diseases or plant care."
+                )
+            }
+        ]
+
+    if open_key not in st.session_state:
+        st.session_state[open_key] = False
+
+    # ------------------------------------------
+    # CHAT CALLBACKS
+    # ------------------------------------------
+
+    def clear_floating_chat():
+
+        st.session_state.floating_chat_history = [
+            {
+                "role": "assistant",
+                "content": (
+                    "Hello! How can I help you "
+                    "with your plant health questions?"
+                )
+            }
+        ]
+
+    def send_floating_message():
+
+        message = st.session_state.get(
+            input_key, ""
+        ).strip()
+
+        if message:
+
+            st.session_state.floating_chat_history.append({
+                "role": "user",
+                "content": message
+            })
+
+            response = get_bot_response(message)
+
+            st.session_state.floating_chat_history.append({
+                "role": "assistant",
+                "content": response
+            })
+
+        st.session_state[input_key] = ""
+
+    # ------------------------------------------
+    # FLOATING CHATBOT DESIGN
+    # ------------------------------------------
+
+    st.markdown(f"""
+    <style>
+
+    .st-key-{launcher_key} {{
+        position: fixed !important;
+        bottom: 25px !important;
+        right: 25px !important;
+        width: 66px !important;
+        z-index: 999999 !important;
+    }}
+
+    .st-key-{launcher_key} button {{
+        width: 66px !important;
+        height: 66px !important;
+        min-height: 66px !important;
+        border-radius: 50% !important;
+        background-color: #07552D !important;
+        background-image: url(
+            "data:image/png;base64,{logo_base64}"
+        ) !important;
+        background-size: cover !important;
+        background-position: center !important;
+        border: 2px solid #72F59A !important;
+        box-shadow: 0 4px 20px rgba(40,164,91,0.45) !important;
+        font-size: 0 !important;
+        padding: 0 !important;
+    }}
+
+    .st-key-{launcher_key} button:hover {{
+        transform: scale(1.08);
+    }}
+
+    .st-key-{panel_key} {{
+        position: fixed !important;
+        right: 25px !important;
+        bottom: 105px !important;
+        width: 370px !important;
+        max-width: calc(100vw - 35px) !important;
+        max-height: 70vh !important;
+        overflow-y: auto !important;
+        z-index: 999998 !important;
+        background: #0A2418 !important;
+        border: 1px solid #397D53 !important;
+        border-radius: 18px !important;
+        padding: 16px !important;
+        box-shadow: 0 8px 35px rgba(0,0,0,0.45) !important;
+    }}
+
+    </style>
+    """, unsafe_allow_html=True)
+
+    # ------------------------------------------
+    # FLOATING BUTTON
+    # ------------------------------------------
+
+    if st.button(
+        " ",
+        key=launcher_key,
+        help="Open PlantCare AI Assistant"
+    ):
+        st.session_state[open_key] = (
+            not st.session_state[open_key]
+        )
+
+    # ------------------------------------------
+    # CHAT WINDOW
+    # ------------------------------------------
+
+    if st.session_state[open_key]:
+
+        with st.container(key=panel_key):
+
+            st.markdown("### PlantCare AI")
+            st.caption("Your Plant Health Assistant")
+
+            # CLEAR CHAT AT THE TOP
+            st.button(
+                "Clear Chat",
+                key=clear_key,
+                on_click=clear_floating_chat
+            )
+
+            st.divider()
+
+            # CONVERSATION HISTORY
+            for chat in st.session_state.floating_chat_history:
+
+                with st.chat_message(chat["role"]):
+                    st.markdown(chat["content"])
+
+            st.divider()
+
+            # MESSAGE INPUT AT THE BOTTOM
+            with st.form(key=form_key):
+
+                st.text_input(
+                    "Your question",
+                    key=input_key,
+                    placeholder="Ask about plant health..."
+                )
+
+                st.form_submit_button(
+                    "Send",
+                    on_click=send_floating_message,
+                    width="stretch"
+                )

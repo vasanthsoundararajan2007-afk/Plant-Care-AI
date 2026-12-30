@@ -1,14 +1,16 @@
 
-import tensorflow as tf
 import numpy as np
 import streamlit as st
 from pathlib import Path
+
 MODEL_PATH = Path(__file__).resolve().parent / "models" / "plantcare_model.keras"
 
 
-# Cache the model in memory
+# Load TensorFlow only when the model is first needed
 @st.cache_resource
 def load_model():
+    import tensorflow as tf
+
     model = tf.keras.models.load_model(MODEL_PATH)
     return model
 
@@ -39,12 +41,21 @@ def predict_plant(image):
     image = image.convert("RGB")
     image = image.resize((128, 128))
 
-    image_array = np.array(image)
+    image_array = np.asarray(image, dtype=np.float32)
     image_array = np.expand_dims(image_array, axis=0)
 
-    predictions = model.predict(image_array, verbose=0)
+    predictions = model(image_array, training=False).numpy()
 
-    predicted_index = np.argmax(predictions[0])
+    top_indices = np.argsort(predictions[0])[-5:][::-1]
+
+    for index in top_indices:
+        print(
+            class_names[index],
+            round(float(predictions[0][index]) * 100, 2),
+            "%"
+        )
+
+    predicted_index = int(np.argmax(predictions[0]))
 
     confidence = float(predictions[0][predicted_index]) * 100
 

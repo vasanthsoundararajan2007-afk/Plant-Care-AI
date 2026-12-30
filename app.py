@@ -31,11 +31,12 @@ st.markdown("""
 # --------------------------------------------------
 # DATABASE
 # --------------------------------------------------
-
 from database import create_database
+@st.cache_resource
+def initialize_database():
+    create_database()
 
-create_database()
-
+initialize_database()
 
 # --------------------------------------------------
 # SESSION STATE
@@ -170,6 +171,33 @@ def show_custom_sidebar():
         font-size: 14px;
         margin-bottom: 12px;
     }
+    
+    /* PREMIUM PROFILE CARD */
+
+    [data-testid="stSidebar"] [data-testid="stVerticalBlockBorderWrapper"] {
+    background: linear-gradient(145deg, #103D27, #092718) !important;
+    border: 1px solid #34734A !important;
+    border-radius: 16px !important;
+    padding: 8px !important;
+    }
+
+    /* Profile avatar */
+
+    [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] div[style*="border-radius:50%"] {
+        box-shadow: 0 0 15px rgba(139,255,50,0.25);
+    }
+
+    /* Profile text */
+
+    [data-testid="stSidebar"] [data-testid="stCaptionContainer"] {
+        color: #8BFF9D;
+    }
+
+    /* Profile divider */
+
+    [data-testid="stSidebar"] hr {
+         border-color: #34734A !important;
+    }
 
     </style>
     """, unsafe_allow_html=True)
@@ -180,7 +208,7 @@ def show_custom_sidebar():
         logo_path = find_existing_logo()
 
         if logo_path:
-            st.image(str(logo_path), use_container_width=True)
+            st.image(str(logo_path), width="stretch")
 
         # Branding
         st.markdown("""
@@ -206,7 +234,8 @@ def show_custom_sidebar():
         pages = [
             ("Dashboard", "Dashboard"),
             ("Disease Prediction", "Prediction"),
-            ("AI Plant Assistant", "Chatbot")
+            ("Prediction History", "History"),
+            ("Disease Guide", "Guide")
         ]
 
         for label, page in pages:
@@ -239,44 +268,78 @@ def show_custom_sidebar():
                 if st.button(
                     label,
                     key=f"navigation_{page}",
-                    use_container_width=True
+                    width="stretch"
                 ):
                     st.session_state.current_page = page
                     st.rerun()
 
-        # Account section
+        
+        
+        # --------------------------------------------------
+        # PREMIUM PROFILE CARD
+        # --------------------------------------------------
+
+        username = str(st.session_state.username or "User")
+        initial = username[0].upper()
+        email = str(st.session_state.get("email", ""))
+
         st.markdown(
-            '<div class="sidebar-divider"></div>'
-            '<div class="sidebar-label">ACCOUNT</div>',
+            '<div class="sidebar-divider"></div>',
             unsafe_allow_html=True
         )
 
-        username = escape(
-            str(st.session_state.username or "User")
-        )
-
         st.markdown(
-            f"""
-            <div class="sidebar-user">
-                <strong>{username}</strong>
-            </div>
-            """,
+            '<div class="sidebar-label">YOUR PROFILE</div>',
             unsafe_allow_html=True
         )
 
-        # Logout
-        if st.button(
-            "Logout",
-            key="sidebar_logout",
-            use_container_width=True
-        ):
+        with st.container(border=True):
 
+            col1, col2 = st.columns([1, 3])
+
+            with col1:
+                st.markdown(
+                    f"""
+                    <div style="
+                        background:#8BFF32;
+                        color:#052010;
+                        border-radius:50%;
+                        width:45px;
+                        height:45px;
+                        display:flex;
+                        align-items:center;
+                        justify-content:center;
+                        font-size:21px;
+                        font-weight:800;
+                    ">{escape(initial)}</div>
+                    """,
+                    unsafe_allow_html=True
+                )
+
+            with col2:
+                st.markdown(f"**{escape(username)}**")
+                st.caption(escape(email) if email else "Email unavailable")
+                st.caption("Active")
+                
+
+            st.divider()
+
+            st.caption("PlantCare AI Member")
+
+            
+
+        # --------------------------------------------------
+        # LOGOUT
+        # --------------------------------------------------
+        if st.button("Logout", key="sidebar_logout", width="stretch"):
             st.session_state.logged_in = False
             st.session_state.username = ""
+            st.session_state.email = ""
             st.session_state.user_id = None
             st.session_state.current_page = "Dashboard"
-
+            st.session_state.pop("email_notifications", None)
             st.rerun()
+
 
 
 # --------------------------------------------------
@@ -307,11 +370,26 @@ else:
 
         show_prediction()
 
-    elif st.session_state.current_page == "Chatbot":
+    elif st.session_state.current_page == "History":
 
-        from chatbot import show_chatbot
+        from pages.insights import show_history
 
-        show_chatbot()
+        show_history()
+
+    elif st.session_state.current_page == "Analytics":
+
+        from pages.insights import show_analytics
+
+        show_analytics()
+
+    elif st.session_state.current_page == "Guide":
+
+        from pages.insights import show_disease_guide
+
+        show_disease_guide()
+
+
+    
 
     else:
 

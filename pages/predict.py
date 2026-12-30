@@ -7,7 +7,7 @@ from html import escape
 
 
 from database import save_prediction
-
+from chatbot import show_floating_chatbot
 
 # --------------------------------------------------
 # DISEASE INFORMATION - ALL 15 MODEL CLASSES
@@ -284,6 +284,8 @@ def show_prediction():
     </style>
     """, unsafe_allow_html=True)
 
+    # Floating AI Chatbot
+    show_floating_chatbot("prediction")
 
     # --------------------------------------------------
     # HERO
@@ -338,7 +340,7 @@ def show_prediction():
         st.image(
             image,
             caption="Uploaded plant leaf",
-            use_container_width=True
+            width="stretch"
         )
 
     with details_col:
@@ -362,7 +364,7 @@ def show_prediction():
 
     analyse = st.button(
         "Analyse Plant Image",
-        use_container_width=True,
+        width="stretch",
         type="primary"
     )
 
@@ -509,5 +511,3 @@ def show_prediction():
         "Image quality and model limitations can affect accuracy. "
         "Consult an agricultural expert before making crop-management decisions."
     )
-
-
