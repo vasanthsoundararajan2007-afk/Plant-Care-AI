@@ -3,6 +3,7 @@ from time import time
 import tomllib
 import numpy as np
 import faiss
+import streamlit as st
 import time
 from google import genai
 from google.genai import types
@@ -109,18 +110,29 @@ SECRETS_PATH = Path(".streamlit/secrets.toml")
 
 @lru_cache(maxsize=1)
 def get_gemini_client():
-    """Create Gemini client using the existing API key."""
+    """Create Gemini client using Streamlit Cloud secrets or local TOML."""
 
-    if not SECRETS_PATH.exists():
-        raise FileNotFoundError("Gemini secrets file not found.")
+    api_key = None
 
-    with open(SECRETS_PATH, "rb") as file:
-        secrets = tomllib.load(file)
+    # First, check Streamlit Cloud secrets
+    try:
+        api_key = st.secrets.get("GEMINI_API_KEY")
+    except Exception:
+        pass
 
-    api_key = secrets["GEMINI_API_KEY"]
+    # If unavailable, check local secrets.toml
+    if not api_key and SECRETS_PATH.exists():
+        with open(SECRETS_PATH, "rb") as file:
+            secrets = tomllib.load(file)
+
+        api_key = secrets.get("GEMINI_API_KEY")
+
+    if not api_key:
+        raise RuntimeError(
+            "GEMINI_API_KEY is missing from Streamlit secrets."
+        )
 
     return genai.Client(api_key=api_key)
-
 
 def generate_embeddings(chunks):
     """Generate document embeddings using Gemini."""
